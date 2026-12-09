@@ -1,19 +1,20 @@
+export const fontHeight=id=>id==='vga8'?8:Number(id)>=100?Number(id)-100:Number(id);
 export const key=(x,y)=>`${x},${y}`;
 export function expand(pixels,layer){let map=new Map(pixels);const dirs=layer.mode==='half'?[[0,1],[1,0],[0,-1],[-1,0]]:layer.mode==='direction'?[layer.direction||[1,1]]:[[-1,-1],[0,-1],[1,-1],[-1,0],[1,0],[-1,1],[0,1],[1,1]];for(let t=0;t<layer.size;t++){const next=new Map(map);for(const k of map.keys()){const[x,y]=k.split(',').map(Number);for(const[dx,dy]of dirs)if(!next.has(key(x+dx,y+dy)))next.set(key(x+dx,y+dy),layer.color)}map=next;if(map.size>600000)throw Error('图纸过大，请减少文本、缩放或描边')}return map}
 export function generate(s,fonts){
  const scale=s.scale,missing=new Set(),characters=[];
  const latin=s.latinFont||s.font;
- const lineHeight=Math.max(s.font,latin==='vga8'?8:Number(latin));
+ const chineseHeight=fontHeight(s.font),lineHeight=Math.max(chineseHeight,fontHeight(latin));
  const lines=s.text.replace(/\r\n?/g,'\n').replace(/\t/g,'    ').split('\n');
  let pixels=new Map();
  const rows=lines.map((line,row)=>{let x=0,items=[];
   [...line].forEach((c,i)=>{const source=c.codePointAt(0)<128?latin:s.font;const glyph=fonts[source]?.[c];
-   let width=c===' '?s.space:c==='　'?s.font:glyph?.w||s.font;
+   let width=c===' '?s.space:c==='　'?chineseHeight:glyph?.w||chineseHeight;
    if(!glyph&&!/\s/.test(c))missing.add(c);
    const compact=s.compact&&!/\s/.test(c),crop=compact&&glyph?glyph.left:0;
    if(compact&&glyph)width=glyph.right-glyph.left+1;
    const pts=[],color=s.charColors?.[row+':'+i]||s.lineColors?.[row]||s.color;
-   const baseline=(lineHeight-(glyph?.h||s.font))*scale;
+   const baseline=(lineHeight-(glyph?.h||chineseHeight))*scale;
    if(glyph)for(let y=0;y<glyph.h;y++)for(let a=0;a<glyph.w;a++)if(glyph.bits[y*glyph.w+a])for(let sy=0;sy<scale;sy++)for(let sx=0;sx<scale;sx++)pts.push([x+(a-crop)*scale+sx,baseline+y*scale+sy,color]);
    items.push({id:row+':'+i,c,pts});x+=width*scale+s.spacing;
   });return{items,w:Math.max(0,x-s.spacing)};
